@@ -60,7 +60,8 @@ export async function register({ name, email, password }) {
     });
     if (!res.ok) throw new Error('Registration failed');
     const user = await res.json();
-    await AsyncStorage.setItem(SESSION_KEY, user.id);
+    // Store the JWT token from the backend so /auth/me can identify us later.
+    if (user.token) await AsyncStorage.setItem(SESSION_KEY, user.token);
     return user;
   }
 
@@ -93,7 +94,8 @@ export async function login({ email, password }) {
     });
     if (!res.ok) throw new Error('Invalid email or password.');
     const user = await res.json();
-    await AsyncStorage.setItem(SESSION_KEY, user.id);
+    // Store the JWT token from the backend so /auth/me can identify us later.
+    if (user.token) await AsyncStorage.setItem(SESSION_KEY, user.token);
     return user;
   }
 
@@ -115,9 +117,11 @@ export async function login({ email, password }) {
 // Returns the currently signed-in user, or null.
 export async function getCurrentUser() {
   if (!API_CONFIG.useMock) {
-    const id = await AsyncStorage.getItem(SESSION_KEY);
-    if (!id) return null;
-    const res = await fetch(`${API_CONFIG.baseUrl}/auth/me`);
+    const token = await AsyncStorage.getItem(SESSION_KEY);
+    if (!token) return null;
+    const res = await fetch(`${API_CONFIG.baseUrl}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     if (!res.ok) return null;
     return res.json();
   }

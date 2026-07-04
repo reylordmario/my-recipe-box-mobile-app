@@ -1,0 +1,59 @@
+// Prisma schema for "My Recipe Box".
+// Docs: https://pris.ly/d/prisma-schema
+//
+// After editing this file, run:  npx prisma migrate dev --name <what-you-changed>
+// That updates the MySQL database AND regenerates the type-safe client.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// A registered account. `passwordHash` is a bcrypt hash and is NEVER sent to the app.
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+// A recipe. NOTE: MySQL + Prisma cannot store a raw list of strings, so
+// `ingredients` and `instructions` use the Json type — they hold string arrays
+// and are returned to the app as real JSON arrays (e.g. ["1 kg chicken", ...]).
+model Recipe {
+  id           String       @id @default(cuid())
+  title        String
+  category     String
+  description  String       @db.Text
+  prepTime     Int // minutes
+  ingredients  Json // string[]
+  instructions Json // string[]
+  image        String? // optional URL/URI, may be null
+  createdAt    DateTime     @default(now())
+  restaurants  Restaurant[] // a recipe can be served by several restaurants
+}
+
+// A place that serves a recipe. x/y are 0-100 map coordinates (stand-ins for lat/lng).
+model Restaurant {
+  id       String @id @default(cuid())
+  name     String
+  address  String
+  x        Float
+  y        Float
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  recipeId String
+}
+
+// A rating for a restaurant. Global-per-restaurant today (matches the current
+// frontend). The API exposes these as a map: { [restaurantId]: { taste, restaurant, updatedAt } }.
+model Rating {
+  restaurantId String   @id
+  taste        Int // 1-5
+  restaurant   Int // 1-5
+  updatedAt    DateTime @updatedAt
+}
